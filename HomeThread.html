@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HomeThread — Better Care. Closer Together.</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.25s ease; }
+    @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+    .pulse-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .ht-grad-brand { background: linear-gradient(135deg, #0B2545 0%, #0F4C5C 58%, #0D9488 100%); }
+    .ht-grad-navy { background: linear-gradient(140deg, #0B2545 0%, #133B63 65%, #0F5666 100%); }
+    .ht-grad-teal { background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%); }
+    .ht-grad-teal:hover { background: linear-gradient(135deg, #0F766E 0%, #0B5D56 100%); }
+    .ht-timeline { position: relative; padding-left: 22px; }
+    .ht-timeline::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      top: 14px;
+      bottom: 14px;
+      width: 2px;
+      background: linear-gradient(180deg, #0D9488 0%, var(--border) 100%);
+    }
+    .ht-timeline-item { position: relative; }
+    .ht-timeline-item::before {
+      content: "";
+      position: absolute;
+      left: -21px;
+      top: 22px;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 3px solid #0D9488;
+    }
+    .ht-timeline-item.is-call::before { border-color: #DC2626; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div id="mode-banner" style="background:#0B2545;color:#E2EDF5" class="px-4 py-1.5 text-center text-xs font-medium"></div>
+
+  <header class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)] px-4 py-3 shadow-sm">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+      <button id="brand-btn" type="button" class="flex items-center gap-2.5 text-left min-w-0 bg-transparent border-0 cursor-pointer">
+        <span class="w-10 h-10 rounded-xl ht-grad-brand text-[#FFFFFF] grid place-items-center shrink-0 shadow-sm">
+          <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M7.5 17.2L18 8.5l10.5 8.7v8.8a2.2 2.2 0 0 1-2.2 2.2H9.7a2.2 2.2 0 0 1-2.2-2.2v-8.8z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M11 20.5h3.3l1.9-3.9 2.6 6.8 2-2.9H25" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="min-w-0 leading-tight">
+          <span id="header-brand" class="block text-base font-extrabold tracking-tight truncate">HomeThread</span>
+          <span id="header-tag" class="hidden sm:block text-xs font-medium truncate" style="color:#0D9488">Better Care. Closer Together.</span>
+        </span>
+      </button>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="hdr-signin-btn" type="button" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer"></button>
+        <button id="hdr-start-btn" type="button" class="hidden px-3 py-1.5 rounded-lg ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer"></button>
+        <button id="lang-btn" type="button" class="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold hover:opacity-85 cursor-pointer"></button>
+        <button id="signout-btn" type="button" class="hidden px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="root" class="pb-10"></main>
+
+  <footer class="border-t border-[var(--border)] bg-[var(--card)] px-4 py-5">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <div class="flex items-center gap-2 font-semibold text-[var(--foreground)]">
+        <span class="w-2.5 h-2.5 rounded-full ht-grad-brand inline-block"></span>
+        <span>HomeThread</span>
+        <span class="font-normal text-[var(--muted-foreground)]">· Better Care. Closer Together.</span>
+      </div>
+      <span id="footer-safety"></span>
+    </div>
+  </footer>
+
+  <div id="toast" style="background:#0B2545;color:#FFFFFF;border-color:rgba(94,234,212,0.35)" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full border text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "homethread_artifact_state_v2";
+      const CALL_US_MSG = "Please call the hospital for an update from the care team.";
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      const LOGO_SVG = (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M7.5 17.2L18 8.5l10.5 8.7v8.8a2.2 2.2 0 0 1-2.2 2.2H9.7a2.2 2.2 0 0 1-2.2-2.2v-8.8z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 20.5h3.3l1.9-3.9 2.6 6.8 2-2.9H25" stroke="#5EEAD4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+      const T = {
+        en: {
+          brand: "HomeThread",
+          tag: "Better Care. Closer Together.",
+          banner: "Interactive Preview (Demo Mode) — fake sample data only. Changes save locally in this browser.",
+          langToggle: "हिंदी",
+          signOut: "Sign out",
+          getStarted: "Get Started",
+          signInBtn: "Sign In",
+          safetyFooter: "Care updates & reminders only — never diagnoses or suggests doses. Serious news shows “Please call the hospital.”",
+          heroBadge: "Hospital-to-Home Care Platform",
+          heroDesc: "A calm, secure healthcare platform connecting doctors, nurses, patients, and approved family members — from bedside updates to home recovery tasks.",
+          trust1: "Patient-approved privacy",
+          trust2: "Real-time updates",
+          trust3: "English & Hindi",
+          featHead: "Built for clarity from bedside to home",
+          featSub: "One modern, role-protected workspace for families and care teams.",
+          f1t: "Real-time care timeline", f1d: "Structured templates (Stable, Needs attention, Please call us) synced live.",
+          f2t: "Strict family privacy", f2d: "Only patient or guardian approved members can view data.",
+          f3t: "Discharge task tracker", f3d: "Medicines, tests, and follow-ups with overdue red alerts and done receipts.",
+          f4t: "Safety guardrails", f4d: "Never diagnoses or suggests doses. Serious news triggers call-hospital prompt.",
+          rolesHead: "Designed for every role in the care circle",
+          rolesSub: "Tap any role to jump right into the working demo.",
+          r1d: "Post template updates with voice-to-text, answer questions, add discharge items.",
+          r2d: "Read live patient updates, ask questions, and mark home tasks complete.",
+          r3d: "Approve or remove family members instantly and oversee care.",
+          r4d: "See how unapproved accounts remain locked until approved.",
+          openRole: "Open role",
+          loginTitle: "Sign in to HomeThread",
+          loginSub: "Use email/password (demo1234) or pick a demo role below.",
+          email: "Email",
+          password: "Password",
+          signIn: "Sign in",
+          quickTry: "Instant demo roles",
+          invalidLogin: "Credentials did not match. Try any demo role button below (password: demo1234).",
+          roleStaff: "Doctor / Nurse",
+          roleFamily: "Approved Family",
+          roleGuardian: "Patient / Guardian",
+          rolePending: "Unapproved Family",
+          assignedPatients: "Assigned patients",
+          yourPatients: "Your patients",
+          room: "Room",
+          updated: "Updated",
+          justNow: "Just now",
+          live: "Live",
+          callHospital: "Call hospital",
+          privacyNote: "Only patient-approved family members can view this patient's updates and tasks.",
+          resetDemo: "Reset demo data",
+          resetConfirm: "Reset all fake demo data back to the start?",
+          resetDone: "Demo data reset.",
+          switchRoleQuick: "Preview as:",
+          statPatients: "Patients",
+          statUpdates: "Updates",
+          statOpenQ: "Open Q&A",
+          statOverdue: "Overdue",
+          statApproved: "Approved",
+          statPending: "Pending",
+          statRemaining: "Remaining",
+          protectedBadge: "Access protected",
+          waitingTitle: "Waiting for approval",
+          waitingBody: "For the patient's privacy, you can only view updates and discharge tasks after the patient or guardian approves your account.",
+          waitingTip: "Switch to “Patient / Guardian”, open Family access, and approve Rohan Verma — then come back to watch access unlock live!",
+          backHome: "Back to overview",
+          tabTimeline: "Timeline",
+          tabQuestions: "Questions",
+          tabApprovals: "Family access",
+          tabDischarge: "Discharge plan",
+          tplStable: "Stable",
+          tplAttention: "Needs attention",
+          tplCallUs: "Please call us",
+          tplStableDesc: "Resting well, routine care continuing",
+          tplAttentionDesc: "Team is watching closely",
+          tplCallUsDesc: "Shows only “Please call the hospital”",
+          composerTitle: "Post a care update",
+          noteLabel: "Short update",
+          notePh: "Example: Had warm soup comfortably and rested well.",
+          nextStepsLabel: "Next steps (optional)",
+          nextStepsPh: "Example: Nurse check at 6:00 PM.",
+          postBtn: "Post update",
+          callLockedTitle: "Serious news is never posted here",
+          callLockedBody: "This template posts only: “Please call the hospital for an update from the care team.”",
+          needNote: "Please write a short update before posting.",
+          blockSeriousTitle: "Serious news cannot be posted in the timeline",
+          blockSeriousBody: "Please use the “Please call us” template instead so families see “Please call the hospital.”",
+          blockAdviceTitle: "Please avoid diagnosis or medicine/dose suggestions",
+          blockAdviceBody: "Keep notes simple and non-prescriptive. Put official discharge items in Discharge plan.",
+          useCallUs: "Switch to “Please call us”",
+          postedToast: "Update posted live.",
+          voiceStart: "Speak update",
+          voiceStop: "Stop",
+          voiceListening: "Listening… speak clearly.",
+          voiceReview: "Review text before posting:",
+          voiceOk: "Looks good",
+          voiceNoSupport: "Voice-to-text is not supported in this browser — you can type below.",
+          voiceDenied: "Microphone access blocked. Allow mic permission or type below.",
+          timelineTitle: "Update timeline",
+          nextSteps: "Next steps",
+          postedBy: "Posted by",
+          callCardTitle: "Please call the hospital",
+          callCardBody: "The care team would like to speak with you directly about this update.",
+          qTitle: "Family questions",
+          qSub: "Ask non-urgent questions. For emergencies, call the hospital directly.",
+          qLabel: "Ask the care team",
+          qPh: "Example: What time are visiting hours today?",
+          qBtn: "Send question",
+          qEmpty: "Please enter a question.",
+          qSent: "Question sent.",
+          qBlocked: "Please do not ask for diagnoses or dose changes here. Call the hospital directly.",
+          qNoItems: "No questions yet.",
+          qWaiting: "Waiting for care team reply",
+          qReplyLabel: "Care team reply",
+          qReplyPh: "Write a calm, clear reply…",
+          qReplyBtn: "Reply",
+          qReplied: "Reply posted.",
+          askedBy: "Asked by",
+          repliedBy: "Replied by",
+          aTitle: "Family access",
+          aSub: "Only the patient or guardian can approve or remove family members.",
+          aReadOnly: "Only the patient or guardian can change who has access.",
+          approvedHeading: "Approved members",
+          pendingHeading: "Waiting for approval",
+          approvedTag: "Approved",
+          pendingTag: "Pending",
+          minsAgo: (m) => `${m} min ago`,
+          hoursAgo: (h) => `${h} hr ago`,
+          approve: "Approve",
+          remove: "Remove",
+          guardianTag: "Guardian",
+          noPending: "No pending requests right now.",
+          approvedToast: (n) => `${n} approved.`,
+          removedToast: (n) => `${n}'s access removed.`,
+          confirmRemove: (n) => `Remove ${n}? They will lose access immediately.`,
+          addReqName: "Relative's name",
+          addReqRel: "Relation",
+          addReqBtn: "Add request",
+          dTitle: "Discharge plan & family tasks",
+          dSub: "Staff enter official medicines, tests, and follow-ups from discharge papers.",
+          dSafety: "Always follow the signed hospital discharge summary. HomeThread only tracks reminders and never suggests medicines or doses.",
+          dAddTitle: "Add a discharge item",
+          catMed: "Medicine",
+          catTest: "Test",
+          catFollow: "Follow-up",
+          dNamePh: "Example: Morning prescription item (see printed sheet)",
+          dNotesPh: "Example: Follow printed discharge summary.",
+          dAddBtn: "Add task",
+          dAdded: "Task added.",
+          dNeedName: "Please enter an item name.",
+          fAll: "All",
+          fPending: "Pending",
+          fOverdue: "Overdue",
+          fDone: "Done",
+          overdue: "Overdue",
+          done: "Done",
+          due: "Due",
+          addedBy: "Added by",
+          markDone: "Mark as done",
+          doneBy: (n, w) => `Done by ${n} · ${w}`,
+          taskDoneToast: "Task marked as done.",
+          alreadyDone: "Already marked done.",
+          noTasks: "No tasks in this view."
+        },
+        hi: {
+          brand: "होमथ्रेड",
+          tag: "बेहतर देखभाल। अपनों के और करीब।",
+          banner: "इंटरएक्टिव प्रीव्यू (डेमो मोड) — केवल नकली डेटा। बदलाव इस ब्राउज़र में सहेजे जाते हैं।",
+          langToggle: "English",
+          signOut: "लॉग आउट",
+          getStarted: "शुरू करें",
+          signInBtn: "साइन इन करें",
+          safetyFooter: "केवल सरल अपडेट और रिमाइंडर — निदान या दवा/खुराक नहीं। गंभीर समाचार पर “कृपया अस्पताल को कॉल करें” दिखता है।",
+          heroBadge: "अस्पताल से घर तक देखभाल प्लेटफ़ॉर्म",
+          heroDesc: "एक शांत और सुरक्षित हेल्थकेयर प्लेटफ़ॉर्म जो डॉक्टर, नर्स, मरीज़ और अनुमोदित परिवार को अस्पताल से घर तक जोड़े रखता है।",
+          trust1: "मरीज़-अनुमोदित गोपनीयता",
+          trust2: "लाइव अपडेट",
+          trust3: "हिंदी और अंग्रेज़ी",
+          featHead: "अस्पताल से घर तक स्पष्ट जानकारी",
+          featSub: "परिवार और देखभाल टीम के लिए सब कुछ एक आधुनिक जगह पर।",
+          f1t: "लाइव देखभाल टाइमलाइन", f1d: "स्थिति टेम्पलेट (स्थिर हैं, ध्यान दें, कॉल करें) तुरंत सिंक होते हैं।",
+          f2t: "सख्त परिवार गोपनीयता", f2d: "केवल मरीज़ या अभिभावक द्वारा मंज़ूर सदस्य ही डेटा देख सकते हैं।",
+          f3t: "डिस्चार्ज कार्य सूची", f3d: "दवाइयाँ, जाँचें और फॉलो-अप — समय निकलने पर लाल अलर्ट और पूरा रसीद।",
+          f4t: "सुरक्षा नियम साथ में", f4d: "निदान या खुराक नहीं बताता। गंभीर समाचार पर कॉल प्रॉम्प्ट दिखता है।",
+          rolesHead: "देखभाल चक्र की हर भूमिका के लिए",
+          rolesSub: "वर्किंग डेमो देखने के लिए किसी भी भूमिका पर टैप करें।",
+          r1d: "बोलकर अपडेट लिखें, सवालों के जवाब दें, डिस्चार्ज कार्य जोड़ें।",
+          r2d: "लाइव अपडेट पढ़ें, सवाल पूछें और घर के कार्य पूरे करें।",
+          r3d: "परिवार के सदस्यों को तुरंत मंज़ूर या हटाएँ।",
+          r4d: "देखें कि अनुमोदन मिलने से पहले खाता सुरक्षित रूप से बंद रहता है।",
+          openRole: "खोलें",
+          loginTitle: "होमथ्रेड में साइन इन करें",
+          loginSub: "ईमेल/पासवर्ड (demo1234) से साइन इन करें या डेमो भूमिका चुनें।",
+          email: "ईमेल",
+          password: "पासवर्ड",
+          signIn: "साइन इन करें",
+          quickTry: "तुरंत डेमो भूमिकाएँ",
+          invalidLogin: "ईमेल या पासवर्ड मेल नहीं खाया। नीचे डेमो बटन से साइन इन करें।",
+          roleStaff: "डॉक्टर / नर्स",
+          roleFamily: "अनुमोदित परिवार",
+          roleGuardian: "मरीज़ / अभिभावक",
+          rolePending: "अनुमोदन बाकी",
+          assignedPatients: "सौंपे गए मरीज़",
+          yourPatients: "आपके मरीज़",
+          room: "कमरा",
+          updated: "अपडेट",
+          justNow: "अभी-अभी",
+          live: "लाइव",
+          callHospital: "अस्पताल को कॉल करें",
+          privacyNote: "केवल मरीज़ या अभिभावक द्वारा अनुमोदित सदस्य ही जानकारी देख सकते हैं।",
+          resetDemo: "डेमो डेटा रीसेट करें",
+          resetConfirm: "क्या सभी नकली डेटा शुरुआती स्थिति में रीसेट करें?",
+          resetDone: "डेमो डेटा रीसेट हो गया।",
+          switchRoleQuick: "भूमिका बदलें:",
+          statPatients: "मरीज़",
+          statUpdates: "अपडेट",
+          statOpenQ: "खुले सवाल",
+          statOverdue: "समय निकला",
+          statApproved: "अनुमोदित",
+          statPending: "बाकी",
+          statRemaining: "शेष कार्य",
+          protectedBadge: "सुरक्षित पहुँच",
+          waitingTitle: "अनुमोदन का इंतज़ार है",
+          waitingBody: "मरीज़ की गोपनीयता के लिए, अनुमोदन मिलने के बाद ही आप अपडेट और कार्य देख सकेंगे।",
+          waitingTip: "“मरीज़ / अभिभावक” चुनें, परिवार की पहुँच में जाएँ और रोहन वर्मा को मंज़ूर करें!",
+          backHome: "मुख्य पृष्ठ पर लौटें",
+          tabTimeline: "टाइमलाइन",
+          tabQuestions: "सवाल-जवाब",
+          tabApprovals: "परिवार की पहुँच",
+          tabDischarge: "डिस्चार्ज योजना",
+          tplStable: "स्थिर हैं",
+          tplAttention: "ध्यान देने की ज़रूरत",
+          tplCallUs: "कृपया हमें कॉल करें",
+          tplStableDesc: "आराम से हैं, सामान्य देखभाल जारी",
+          tplAttentionDesc: "टीम नज़दीकी नज़र रख रही है",
+          tplCallUsDesc: "केवल “कृपया अस्पताल को कॉल करें”",
+          composerTitle: "नया देखभाल अपडेट लिखें",
+          noteLabel: "छोटा अपडेट",
+          notePh: "उदाहरण: गर्म सूप पिया और आराम से सोए।",
+          nextStepsLabel: "अगले कदम (वैकल्पिक)",
+          nextStepsPh: "उदाहरण: शाम 6:00 बजे नर्स जाँच।",
+          postBtn: "अपडेट पोस्ट करें",
+          callLockedTitle: "गंभीर समाचार यहाँ पोस्ट नहीं होता",
+          callLockedBody: "इसमें केवल यही दिखेगा: “अपडेट के लिए कृपया अस्पताल को कॉल करें।”",
+          needNote: "पोस्ट करने से पहले कृपया अपडेट लिखें।",
+          blockSeriousTitle: "गंभीर समाचार टाइमलाइन में पोस्ट नहीं हो सकता",
+          blockSeriousBody: "कृपया “कृपया हमें कॉल करें” टेम्पलेट चुनें।",
+          blockAdviceTitle: "निदान या दवा/खुराक का सुझाव न लिखें",
+          blockAdviceBody: "केवल सरल देखभाल अपडेट लिखें।",
+          useCallUs: "“कृपया हमें कॉल करें” चुनें",
+          postedToast: "अपडेट पोस्ट हो गया।",
+          voiceStart: "बोलकर लिखें",
+          voiceStop: "रोकें",
+          voiceListening: "सुन रहे हैं… कृपया स्पष्ट बोलें।",
+          voiceReview: "पोस्ट करने से पहले जाँचें:",
+          voiceOk: "सही है",
+          voiceNoSupport: "इस ब्राउज़र में वॉइस-टू-टेक्स्ट उपलब्ध नहीं है — नीचे टाइप करें।",
+          voiceDenied: "माइक्रोफ़ोन की अनुमति नहीं मिली।",
+          timelineTitle: "अपडेट टाइमलाइन",
+          nextSteps: "अगले कदम",
+          postedBy: "पोस्ट किया",
+          callCardTitle: "कृपया अस्पताल को कॉल करें",
+          callCardBody: "देखभाल टीम इस बारे में आपसे सीधे बात करना चाहती है।",
+          qTitle: "परिवार के सवाल",
+          qSub: "सामान्य सवाल पूछें। आपातकाल में सीधे अस्पताल को कॉल करें।",
+          qLabel: "देखभाल टीम से पूछें",
+          qPh: "उदाहरण: आज मिलने का समय क्या है?",
+          qBtn: "सवाल भेजें",
+          qEmpty: "कृपया सवाल लिखें।",
+          qSent: "सवाल भेज दिया गया।",
+          qBlocked: "कृपया निदान या दवा की खुराक के बारे में यहाँ न पूछें।",
+          qNoItems: "अभी कोई सवाल नहीं।",
+          qWaiting: "जवाब का इंतज़ार है",
+          qReplyLabel: "देखभाल टीम का जवाब",
+          qReplyPh: "सरल, स्पष्ट जवाब लिखें…",
+          qReplyBtn: "जवाब दें",
+          qReplied: "जवाब पोस्ट हो गया।",
+          askedBy: "पूछा",
+          repliedBy: "जवाब दिया",
+          aTitle: "परिवार की पहुँच",
+          aSub: "केवल मरीज़ या अभिभावक ही सदस्यों को मंज़ूर या हटा सकते हैं।",
+          aReadOnly: "केवल मरीज़ या अभिभावक ही पहुँच बदल सकते हैं।",
+          approvedHeading: "अनुमोदित सदस्य",
+          pendingHeading: "अनुमोदन बाकी",
+          approvedTag: "अनुमोदित",
+          pendingTag: "प्रतीक्षित",
+          minsAgo: (m) => `${m} मिनट पहले`,
+          hoursAgo: (h) => `${h} घंटे पहले`,
+          approve: "मंज़ूर करें",
+          remove: "हटाएँ",
+          guardianTag: "अभिभावक",
+          noPending: "कोई लंबित अनुरोध नहीं।",
+          approvedToast: (n) => `${n} को मंज़ूरी मिल गई।`,
+          removedToast: (n) => `${n} को हटा दिया गया।`,
+          confirmRemove: (n) => `क्या ${n} को हटाना है?`,
+          addReqName: "नाम",
+          addReqRel: "रिश्ता",
+          addReqBtn: "जोड़ें",
+          dTitle: "डिस्चार्ज योजना और कार्य",
+          dSub: "टीम आधिकारिक डिस्चार्ज पर्चों से दवाइयाँ, जाँचें और फॉलो-अप दर्ज करती है।",
+          dSafety: "हमेशा अस्पताल के हस्ताक्षरित डिस्चार्ज कागज़ों का पालन करें। होमथ्रेड दवा/खुराक नहीं बताता।",
+          dAddTitle: "नया डिस्चार्ज कार्य जोड़ें",
+          catMed: "दवाई",
+          catTest: "जाँच",
+          catFollow: "फॉलो-अप",
+          dNamePh: "उदाहरण: सुबह की दवाई (डिस्चार्ज कार्ड देखें)",
+          dNotesPh: "उदाहरण: प्रिंटेड शीट देखें।",
+          dAddBtn: "कार्य जोड़ें",
+          dAdded: "कार्य जोड़ा गया।",
+          dNeedName: "कृपया कार्य का नाम लिखें।",
+          fAll: "सभी",
+          fPending: "बाकी",
+          fOverdue: "समय निकला",
+          fDone: "हो गए",
+          overdue: "समय निकल गया",
+          done: "हो गया",
+          due: "समय",
+          addedBy: "जोड़ा",
+          markDone: "हो गया",
+          doneBy: (n, w) => `${n} द्वारा पूरा · ${w}`,
+          taskDoneToast: "कार्य पूरा हो गया।",
+          alreadyDone: "यह कार्य पहले ही पूरा हो चुका है।",
+          noTasks: "इस सूची में कोई कार्य नहीं।"
+        }
+      };
+
+      const USERS = [
+        { uid: "staff_priya", email: "doctor@demo.homethread", name: "Dr. Priya Mehta", role: "staff", subEn: "Doctor (Demo)", subHi: "डॉक्टर (डेमो)" },
+        { uid: "family_ananya", email: "family@demo.homethread", name: "Ananya Sharma", role: "family", subEn: "Daughter · Approved", subHi: "बेटी · अनुमोदित" },
+        { uid: "guardian_rajesh", email: "guardian@demo.homethread", name: "Rajesh Sharma", role: "guardian", subEn: "Son & Guardian", subHi: "बेटे · अभिभावक" },
+        { uid: "family_rohan", email: "pending@demo.homethread", name: "Rohan Verma", role: "family", subEn: "Nephew · Pending", subHi: "भतीजा · बाकी" }
+      ];
+
+      function freshData() {
+        const now = Date.now(), m = (x) => now - x * 60000, h = (x) => now - x * 3600000, ih = (x) => now + x * 3600000, id = (x) => now + x * 86400000;
+        return {
+          patients: [
+            { id: "kamala", name: "Kamala Devi", nameHi: "कमला देवी", ward: "East Recovery Ward", wardHi: "पूर्वी रिकवरी वार्ड", room: "204-B", hospital: "Lotus Community Hospital (Demo)", phone: "+91-80-0000-0101", status: "stable", lastUpdateAt: m(38), staffIds: ["staff_priya"], guardianIds: ["guardian_rajesh"], approvedIds: ["family_ananya"], pendingIds: ["family_rohan"], members: [
+              { uid: "guardian_rajesh", name: "Rajesh Sharma", rel: "Son · Guardian", status: "approved", isGuardian: true },
+              { uid: "family_ananya", name: "Ananya Sharma", rel: "Daughter", status: "approved", isGuardian: false },
+              { uid: "family_rohan", name: "Rohan Verma", rel: "Nephew", status: "pending", isGuardian: false }
+            ]},
+            { id: "arvind", name: "Arvind Nair", nameHi: "अरविंद नायर", ward: "Day Care Wing", wardHi: "डे केयर विंग", room: "112", hospital: "Lotus Community Hospital (Demo)", phone: "+91-80-0000-0102", status: "attention", lastUpdateAt: h(2), staffIds: ["staff_priya"], guardianIds: [], approvedIds: [], pendingIds: [], members: [
+              { uid: "demo_meera", name: "Meera Nair", rel: "Wife · Guardian", status: "approved", isGuardian: true }
+            ]}
+          ],
+          updates: {
+            kamala: [
+              { id: "u3", template: "stable", message: "Mrs. Kamala had warm khichdi for lunch and walked a short distance with nurse support.", nextSteps: "Evening check at 6:00 PM.", author: "Dr. Priya Mehta", at: m(38) },
+              { id: "u2", template: "attention", message: "Slightly tired after morning physiotherapy; extra rest scheduled before lunch.", nextSteps: "Nurse will check comfort level in 2 hours.", author: "Nurse Sanjay Kulkarni", at: h(5) },
+              { id: "u1", template: "stable", message: "Slept calmly overnight. Morning blood sample collected smoothly.", nextSteps: "Doctor round at 10:30 AM.", author: "Nurse Sanjay Kulkarni", at: h(18) }
+            ],
+            arvind: [{ id: "a1", template: "attention", message: "Resting in observation room during afternoon check-in.", nextSteps: "Next update by 7:00 PM.", author: "Dr. Priya Mehta", at: h(2) }]
+          },
+          questions: {
+            kamala: [
+              { id: "q2", text: "Can I bring warm homemade soup during evening visiting hours?", author: "Ananya Sharma", at: m(52), reply: null, replyBy: null, replyAt: null },
+              { id: "q1", text: "When will the discharge papers be ready to review?", author: "Rajesh Sharma", at: h(6), reply: "We expect to review discharge readiness tomorrow morning during rounds.", replyBy: "Dr. Priya Mehta", replyAt: h(4) }
+            ],
+            arvind: []
+          },
+          tasks: {
+            kamala: [
+              { id: "t1", cat: "medicine", title: "Morning prescription item #1 (check printed discharge card)", notes: "Reminder only — follow timing on signed hospital sheet.", dueAt: h(3), createdBy: "Dr. Priya Mehta", done: false, doneBy: null, doneAt: null },
+              { id: "t2", cat: "medicine", title: "Evening prescription item #2 (check printed discharge card)", notes: "Verify against hospital pharmacy packet.", dueAt: ih(4), createdBy: "Dr. Priya Mehta", done: false, doneBy: null, doneAt: null },
+              { id: "t3", cat: "test", title: "Routine blood test at local lab", notes: "Carry printed lab slip from discharge folder.", dueAt: id(2), createdBy: "Dr. Priya Mehta", done: false, doneBy: null, doneAt: null },
+              { id: "t4", cat: "followup", title: "Outpatient follow-up visit — East Recovery Clinic", notes: "Bring all reports and signed discharge summary.", dueAt: id(5), createdBy: "Dr. Priya Mehta", done: false, doneBy: null, doneAt: null },
+              { id: "t5", cat: "medicine", title: "Discharge folder & pharmacy pickup", notes: "Collected signed copies from nurse desk.", dueAt: h(10), createdBy: "Nurse Sanjay Kulkarni", done: true, doneBy: "Rajesh Sharma", doneAt: h(9) }
+            ],
+            arvind: [{ id: "ta1", cat: "followup", title: "Day-care follow-up phone check-in", notes: "Call desk between 10 AM and 12 PM.", dueAt: id(3), createdBy: "Dr. Priya Mehta", done: false, doneBy: null, doneAt: null }]
+          }
+        };
+      }
+
+      let data = (() => { try { const r = localStorage.getItem(STORAGE_KEY); if (r) return JSON.parse(r); } catch(_){} const f = freshData(); localStorage.setItem(STORAGE_KEY, JSON.stringify(f)); return f; })();
+      const saveData = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const SERIOUS_RX = [/\bpassed away\b/i, /\bdied\b/i, /\bdeath\b/i, /\bcardiac arrest\b/i, /\bheart attack\b/i, /\bstroke\b/i, /\bbrain dead\b/i, /\bcoma\b/i, /\bcritical condition\b/i, /\bcode blue\b/i, /\bcpr\b/i, /निधन/, /मृत्यु/, /मौत/, /गंभीर स्थिति/];
+      const ADVICE_RX = [/\b\d+\s?(mg|ml|mcg|iu)\b/i, /\bincrease\s+(the\s+)?dose\b/i, /\bdecrease\s+(the\s+)?dose\b/i, /\bi\s+diagnose\b/i, /\bdiagnosis\s+is\b/i, /\bprescrib/i, /\bstop\s+taking\b/i, /खुराक बढ़ा/, /खुराक कम/];
+      const checkSafety = (txt) => { for (const r of SERIOUS_RX) if (r.test(txt)) return "serious"; for (const r of ADVICE_RX) if (r.test(txt)) return "advice"; return null; };
+      const defaultDue = () => { const d = new Date(Date.now() + 86400000); d.setMinutes(0,0,0); const p=(n)=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+      const initials = (n) => String(n||"HT").split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join("");
+
+      const state = { lang: "en", user: null, patientId: null, tab: "timeline", taskFilter: "all", loginErr: null, tpl: "stable", note: "", nextSteps: "", compErr: null, voiceOn: false, voiceReview: false, voiceErr: null, qDraft: "", qErr: null, replyDrafts: {}, taskCat: "medicine", taskTitle: "", taskNotes: "", taskDue: defaultDue(), taskErr: null, reqName: "", reqRel: "" };
+      let recognition = null, toastTimer = null;
+
+      const tr = (k, ...a) => { const v = T[state.lang][k] ?? T.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+      const toast = (m) => { const el = document.getElementById("toast"); el.textContent = m; el.classList.remove("hidden"); clearTimeout(toastTimer); toastTimer = setTimeout(()=>el.classList.add("hidden"), 2800); };
+      const fmtFull = (ms) => ms ? new Date(ms).toLocaleString(state.lang === "hi" ? "hi-IN" : "en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" }) : "";
+      const fmtTime = (ms) => { if (!ms) return ""; const min = Math.floor((Date.now()-ms)/60000); if (min < 1) return tr("justNow"); if (min < 60) return tr("minsAgo", min); const hr = Math.floor(min/60); if (hr < 24) return tr("hoursAgo", hr); return fmtFull(ms); };
+      const visiblePatients = (u) => u ? data.patients.filter(p => u.role === "staff" ? p.staffIds.includes(u.uid) : u.role === "guardian" ? p.guardianIds.includes(u.uid) : p.approvedIds.includes(u.uid)) : [];
+      const stopVoice = () => { if (recognition) { try{recognition.stop();}catch(_){} recognition=null; } state.voiceOn = false; };
+      const scrollToSignIn = () => { const el = document.getElementById("signin-section"); if (el) el.scrollIntoView({ behavior:"smooth", block:"start" }); setTimeout(()=>document.getElementById("li-email")?.focus({preventScroll:true}), 400); };
+
+      function statusPill(st) {
+        const m = { stable: [tr("tplStable"), "#059669", "rgba(5,150,105,0.12)"], attention: [tr("tplAttention"), "#D97706", "rgba(217,119,6,0.12)"], call_us: [tr("tplCallUs"), "#DC2626", "rgba(220,38,38,0.12)"] }[st] || [tr("tplStable"), "#059669", "rgba(5,150,105,0.12)"];
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border" style="color:${m[1]};background:${m[2]};border-color:${m[1]}44"><span class="w-1.5 h-1.5 rounded-full" style="background:${m[1]}"></span>${esc(m[0])}</span>`;
+      }
+
+      function toggleVoice() {
+        if (!SpeechRec) { state.voiceErr = tr("voiceNoSupport"); render(); return; }
+        if (state.voiceOn) { stopVoice(); render(); return; }
+        const nEl = document.getElementById("note-input"); if (nEl) state.note = nEl.value;
+        state.voiceErr = null; state.voiceOn = true;
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = state.lang === "hi" ? "hi-IN" : "en-IN";
+          recognition.onresult = (e) => { let t=""; for(let i=e.resultIndex;i<e.results.length;i++) t+=e.results[i][0].transcript; if(t.trim()){state.note=(state.note?state.note+" ":"")+t.trim(); state.voiceReview=true;} };
+          recognition.onerror = (e) => { if(e.error==="not-allowed") state.voiceErr=tr("voiceDenied"); state.voiceOn=false; recognition=null; render(); };
+          recognition.onend = () => { state.voiceOn=false; recognition=null; render(); };
+          recognition.start(); render();
+        } catch(_) { state.voiceOn=false; state.voiceErr=tr("voiceNoSupport"); render(); }
+      }
+
+      function switchUser(uid) {
+        stopVoice();
+        state.user = USERS.find(u => u.uid === uid) || null;
+        state.tab = "timeline"; state.compErr = null; state.qErr = null; state.taskErr = null;
+        state.patientId = visiblePatients(state.user)[0]?.id || null;
+        render(); window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function renderLanding() {
+        const heroGraphic = `
+          <div class="rounded-3xl overflow-hidden border border-[var(--border)] shadow-xl ht-grad-navy p-5 sm:p-6 text-[#FFFFFF] relative">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2 text-xs font-semibold" style="color:#5EEAD4">
+                <span class="w-2 h-2 rounded-full bg-[#5EEAD4] pulse-dot"></span>
+                <span>${esc(tr("live"))} · ${esc(tr("brand"))}</span>
+              </div>
+              <span class="text-xs px-2.5 py-0.5 rounded-full" style="background:rgba(255,255,255,0.12);color:#E2EDF5">${esc(tr("trust1"))}</span>
+            </div>
+            <div class="rounded-2xl p-4 border mb-3" style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18)">
+              <svg viewBox="0 0 360 110" class="w-full h-24" fill="none" aria-hidden="true">
+                <path d="M10 62 H86 L104 34 L126 88 L148 18 L170 76 L188 62 H265" stroke="#5EEAD4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="10" cy="62" r="5" fill="#5EEAD4"/>
+                <circle cx="265" cy="62" r="4" fill="#14B8A6"/>
+                <path d="M286 58 L314 34 L342 58 V84 A4 4 0 0 1 338 88 H290 A4 4 0 0 1 286 84 V58 Z" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" fill="rgba(94,234,212,0.14)"/>
+                <rect x="307" y="66" width="14" height="22" rx="2" fill="#5EEAD4"/>
+              </svg>
+            </div>
+            <div class="rounded-xl p-3 flex items-center justify-between gap-3" style="background:rgba(255,255,255,0.95);color:#0B2545">
+              <div>
+                <div class="text-xs font-extrabold">${esc(tr("tplStable"))} · Kamala Devi</div>
+                <div class="text-xs" style="color:#435A72">${esc(tr("tplStableDesc"))}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background:#ECFDF5;color:#065F46">${esc(tr("live"))}</span>
+            </div>
+          </div>`;
+
+        return `
+          <div class="fade-in">
+            <section class="max-w-5xl mx-auto px-4 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 items-center">
+              <div class="space-y-4">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border" style="background:#E6F7F6;color:#0F5F59;border-color:rgba(13,148,136,0.25)">${esc(tr("heroBadge"))}</span>
+                <div class="flex items-center gap-3">
+                  <span class="w-12 h-12 rounded-2xl ht-grad-brand text-[#FFFFFF] grid place-items-center shadow-md shrink-0">${LOGO_SVG(28)}</span>
+                  <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight">${esc(tr("brand"))}</h1>
+                </div>
+                <p class="text-xl sm:text-2xl font-bold" style="color:#0D9488">${esc(tr("tag"))}</p>
+                <p class="text-sm sm:text-base text-[var(--muted-foreground)] leading-relaxed max-w-xl">${esc(tr("heroDesc"))}</p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button id="hero-start" type="button" class="px-6 py-3 rounded-xl ht-grad-teal text-[#FFFFFF] font-semibold text-sm cursor-pointer shadow-md">${esc(tr("getStarted"))} →</button>
+                  <button id="hero-signin" type="button" class="px-6 py-3 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-semibold text-sm cursor-pointer">${esc(tr("signInBtn"))}</button>
+                </div>
+                <div class="flex flex-wrap gap-x-5 gap-y-2 pt-3 border-t border-[var(--border)] text-xs font-semibold text-[var(--muted-foreground)]">
+                  <span>✓ ${esc(tr("trust1"))}</span>
+                  <span>✓ ${esc(tr("trust2"))}</span>
+                  <span>✓ ${esc(tr("trust3"))}</span>
+                </div>
+              </div>
+              ${heroGraphic}
+            </section>
+
+            <section class="max-w-5xl mx-auto px-4 py-8">
+              <div class="text-center max-w-xl mx-auto mb-6">
+                <h2 class="text-xl sm:text-2xl font-extrabold">${esc(tr("featHead"))}</h2>
+                <p class="text-sm text-[var(--muted-foreground)] mt-1">${esc(tr("featSub"))}</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                ${[[tr("f1t"),tr("f1d")], [tr("f2t"),tr("f2d")], [tr("f3t"),tr("f3d")], [tr("f4t"),tr("f4d")]].map(([t,d], i) => `
+                  <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-2 shadow-sm">
+                    <span class="w-9 h-9 rounded-xl inline-grid place-items-center text-sm font-bold text-[#FFFFFF]" style="background:${i%2===0?"#0D9488":"#0B2545"}">${i+1}</span>
+                    <h3 class="text-sm font-bold">${esc(t)}</h3>
+                    <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(d)}</p>
+                  </div>`).join("")}
+              </div>
+            </section>
+
+            <section class="ht-grad-navy text-[#FFFFFF] px-4 py-12 my-6">
+              <div class="max-w-5xl mx-auto">
+                <div class="text-center max-w-xl mx-auto mb-7">
+                  <h2 class="text-xl sm:text-2xl font-extrabold">${esc(tr("rolesHead"))}</h2>
+                  <p class="text-sm mt-1" style="color:#C6D8E6">${esc(tr("rolesSub"))}</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  ${[
+                    ["staff_priya", tr("roleStaff"), tr("r1d"), "#0D9488"],
+                    ["family_ananya", tr("roleFamily"), tr("r2d"), "#0B2545"],
+                    ["guardian_rajesh", tr("roleGuardian"), tr("r3d"), "#0D9488"],
+                    ["family_rohan", tr("rolePending"), tr("r4d"), "#D97706"]
+                  ].map(([uid, title, desc, col]) => `
+                    <button type="button" data-quick-user="${uid}" class="text-left rounded-2xl p-4 flex flex-col gap-2 cursor-pointer border-0 shadow-lg hover:-translate-y-1 transition-transform" style="background:#FFFFFF;color:#0F253D">
+                      <span class="self-start px-2.5 py-0.5 rounded-full text-xs font-bold text-[#FFFFFF]" style="background:${col}">${esc(title)}</span>
+                      <p class="text-xs leading-relaxed flex-1" style="color:#435A72">${esc(desc)}</p>
+                      <span class="text-xs font-bold pt-1" style="color:#0D9488">${esc(tr("openRole"))} →</span>
+                    </button>`).join("")}
+                </div>
+              </div>
+            </section>
+
+            <section id="signin-section" class="max-w-4xl mx-auto px-4 py-8">
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-md grid grid-cols-1 md:grid-cols-[0.88fr_1.12fr]">
+                <div class="ht-grad-navy text-[#FFFFFF] p-7 flex flex-col justify-between gap-6">
+                  <div>
+                    <span class="w-11 h-11 rounded-xl inline-grid place-items-center mb-4" style="background:rgba(94,234,212,0.16)">${LOGO_SVG(24)}</span>
+                    <h2 class="text-xl font-extrabold">${esc(tr("loginTitle"))}</h2>
+                    <p class="text-sm mt-2" style="color:#C8DAE8">${esc(tr("loginSub"))}</p>
+                  </div>
+                  <div class="space-y-2 text-xs" style="color:#E4F1F8">
+                    <div>✓ ${esc(tr("trust1"))}</div>
+                    <div>✓ ${esc(tr("trust2"))} · ${esc(tr("trust3"))}</div>
+                  </div>
+                </div>
+                <div class="p-6 sm:p-8 space-y-4">
+                  ${state.loginErr ? `<div class="p-3 rounded-xl text-xs font-medium" style="background:#FEF2F2;color:#991B1B;border:1px solid rgba(220,38,38,0.3)">${esc(state.loginErr)}</div>` : ""}
+                  <form id="login-form" class="space-y-3">
+                    <div><label class="block text-xs font-semibold mb-1" for="li-email">${esc(tr("email"))}</label><input id="li-email" type="email" class="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" placeholder="doctor@demo.homethread" required></div>
+                    <div><label class="block text-xs font-semibold mb-1" for="li-pw">${esc(tr("password"))}</label><input id="li-pw" type="password" class="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" placeholder="demo1234" required></div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl ht-grad-teal text-[#FFFFFF] font-semibold text-sm cursor-pointer">${esc(tr("signIn"))}</button>
+                  </form>
+                  <div class="pt-3 border-t border-[var(--border)]">
+                    <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">${esc(tr("quickTry"))}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      ${USERS.map(u => `
+                        <button type="button" data-quick-user="${u.uid}" class="text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[#0D9488] cursor-pointer">
+                          <div class="text-xs font-bold" style="color:#0D9488">${esc(u.uid==="staff_priya"?tr("roleStaff"):u.uid==="family_ananya"?tr("roleFamily"):u.uid==="guardian_rajesh"?tr("roleGuardian"):tr("rolePending"))}</div>
+                          <div class="text-sm font-semibold">${esc(u.name)}</div>
+                        </button>`).join("")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>`;
+      }
+
+      function roleSwitcherBar() {
+        return `<div class="mb-4 flex flex-wrap items-center gap-1.5 pb-3 border-b border-[var(--border)]">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] mr-1">${esc(tr("switchRoleQuick"))}</span>
+          ${USERS.map(u => {
+            const act = state.user?.uid === u.uid;
+            const lbl = u.uid === "staff_priya" ? tr("roleStaff") : u.uid === "family_ananya" ? tr("roleFamily") : u.uid === "guardian_rajesh" ? tr("roleGuardian") : tr("rolePending");
+            return `<button type="button" data-quick-user="${u.uid}" class="px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${act ? "ht-grad-navy text-[#FFFFFF] border-[#0B2545]" : "bg-[var(--card)] border-[var(--border)]"}">${esc(lbl)}</button>`;
+          }).join("")}
+        </div>`;
+      }
+
+      function renderApp() {
+        const vis = visiblePatients(state.user);
+        const wrap = (inner) => `<div class="max-w-5xl mx-auto px-4 py-5">${roleSwitcherBar()}${inner}</div>`;
+        if (!vis.length) {
+          return wrap(`<div class="max-w-lg mx-auto mt-6 bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8 text-center space-y-4 shadow-md fade-in">
+            <span class="w-16 h-16 rounded-2xl ht-grad-navy text-[#5EEAD4] inline-grid place-items-center mx-auto shadow-md">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.2 11V9.6a1.8 1.8 0 0 1 3.6 0V11"/></svg>
+            </span>
+            <div><span class="px-3 py-1 rounded-full text-xs font-bold" style="background:#FFFBEB;color:#92400E;border:1px solid rgba(217,119,6,0.3)">${esc(tr("protectedBadge"))}</span></div>
+            <h1 class="text-xl font-extrabold">${esc(tr("waitingTitle"))}</h1>
+            <p class="text-sm text-[var(--muted-foreground)]">${esc(tr("waitingBody"))}</p>
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs text-left text-[var(--muted-foreground)]">${esc(tr("waitingTip"))}</div>
+            <button type="button" id="pending-back-btn" class="px-5 py-2.5 rounded-xl ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("backHome"))}</button>
+          </div>`);
+        }
+
+        const p = vis.find(x => x.id === state.patientId) || vis[0];
+        state.patientId = p.id;
+        const isStaff = state.user.role === "staff", isGuardian = state.user.role === "guardian";
+        const updates = (data.updates[p.id] || []).slice().sort((a,b)=>b.at-a.at);
+        const questions = (data.questions[p.id] || []).slice().sort((a,b)=>b.at-a.at);
+        const tasks = (data.tasks[p.id] || []).slice();
+        const unanswered = questions.filter(q=>!q.reply).length;
+        const approvedCnt = p.members.filter(m=>m.status==="approved").length;
+        const pendingMem = p.members.filter(m=>m.status==="pending").length;
+        const overdueCount = tasks.filter(tk=>!tk.done && tk.dueAt < Date.now()).length;
+        const remainingCount = tasks.filter(tk=>!tk.done).length;
+
+        const kpis = isStaff
+          ? [[tr("statPatients"), vis.length, "#0B2545"], [tr("statUpdates"), updates.length, "#0D9488"], [tr("statOpenQ"), unanswered, "#D97706"], [tr("statOverdue"), overdueCount, overdueCount?"#DC2626":"#0D9488"]]
+          : isGuardian
+            ? [[tr("statUpdates"), updates.length, "#0D9488"], [tr("statApproved"), approvedCnt, "#0B2545"], [tr("statPending"), pendingMem, pendingMem?"#D97706":"#0B2545"], [tr("statOverdue"), overdueCount, overdueCount?"#DC2626":"#0D9488"]]
+            : [[tr("statUpdates"), updates.length, "#0D9488"], [tr("statOpenQ"), unanswered, "#D97706"], [tr("statRemaining"), remainingCount, "#0B2545"], [tr("statOverdue"), overdueCount, overdueCount?"#DC2626":"#0D9488"]];
+
+        let body = "";
+        if (state.tab === "timeline") {
+          body = `${isStaff ? `<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+            <h2 class="text-base font-extrabold">${esc(tr("composerTitle"))}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              ${[["stable",tr("tplStable"),tr("tplStableDesc"),"#059669"],["attention",tr("tplAttention"),tr("tplAttentionDesc"),"#D97706"],["call_us",tr("tplCallUs"),tr("tplCallUsDesc"),"#DC2626"]].map(([k,l,d,c])=>`
+                <button type="button" data-tpl="${k}" class="text-left p-3 rounded-xl border cursor-pointer bg-[var(--background)]" style="${state.tpl===k?`border-color:${c};box-shadow:0 0 0 2px ${c}22`:"border-color:var(--border)"}">
+                  <div class="flex items-center gap-1.5 text-sm font-bold"><span class="w-2 h-2 rounded-full" style="background:${c}"></span>${esc(l)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(d)}</div>
+                </button>`).join("")}
+            </div>
+            ${state.compErr ? `<div class="p-3 rounded-xl text-xs space-y-2" style="background:#FEF2F2;color:#991B1B;border:1px solid rgba(220,38,38,0.3)"><div class="font-bold">${esc(state.compErr.title)}</div><div>${esc(state.compErr.body)}</div>${state.compErr.serious?`<button type="button" id="switch-callus-btn" class="px-3 py-1.5 rounded-lg text-[#FFFFFF] font-semibold cursor-pointer" style="background:#DC2626">${esc(tr("useCallUs"))}</button>`:""}</div>`:""}
+            <form id="comp-form" class="space-y-3">
+              ${state.tpl==="call_us" ? `<div class="p-3 rounded-xl text-xs" style="background:#FEF2F2;color:#991B1B;border:1px solid rgba(220,38,38,0.3)"><div class="font-bold">${esc(tr("callLockedTitle"))}</div><div>${esc(tr("callLockedBody"))}</div></div>` : `
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <label class="text-xs font-semibold" for="note-input">${esc(tr("noteLabel"))}</label>
+                    <button type="button" id="voice-btn" class="px-3 py-1 rounded-full text-xs font-bold cursor-pointer border" style="${state.voiceOn?"background:#FEF2F2;color:#991B1B;border-color:#DC2626":"background:#E6F7F6;color:#0F5F59;border-color:rgba(13,148,136,0.35)"}">${esc(state.voiceOn?tr("voiceStop"):tr("voiceStart"))}</button>
+                  </div>
+                  <textarea id="note-input" rows="3" maxlength="500" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" placeholder="${esc(tr("notePh"))}">${esc(state.note)}</textarea>
+                  ${state.voiceOn?`<div class="mt-1.5 text-xs font-semibold" style="color:#DC2626">${esc(tr("voiceListening"))}</div>`:""}
+                  ${state.voiceReview && !state.voiceOn?`<div class="mt-1.5 p-2 rounded-lg text-xs flex items-center justify-between" style="background:#FFFBEB;color:#92400E;border:1px solid rgba(217,119,6,0.3)"><span>${esc(tr("voiceReview"))}</span><button type="button" id="clear-review-btn" class="underline font-bold cursor-pointer">${esc(tr("voiceOk"))}</button></div>`:""}
+                  ${state.voiceErr?`<div class="mt-1.5 text-xs text-[var(--muted-foreground)]">${esc(state.voiceErr)}</div>`:""}
+                </div>
+                <div><label class="block text-xs font-semibold mb-1" for="next-input">${esc(tr("nextStepsLabel"))}</label><input id="next-input" type="text" maxlength="300" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" placeholder="${esc(tr("nextStepsPh"))}" value="${esc(state.nextSteps)}"></div>`}
+              <button type="submit" class="px-4 py-2 rounded-xl font-semibold text-sm text-[#FFFFFF] cursor-pointer ${state.tpl==="call_us"?"":"ht-grad-teal"}" style="${state.tpl==="call_us"?"background:#DC2626":""}">${esc(tr("postBtn"))}</button>
+            </form>
+          </section>` : ""}
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold">${esc(tr("timelineTitle"))}</h2>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#ECFDF5;color:#065F46"><span class="w-1.5 h-1.5 rounded-full pulse-dot" style="background:#059669"></span>${esc(tr("live"))}</span>
+          </div>
+          <div class="ht-timeline space-y-3">
+            ${updates.map(u=>`<article class="ht-timeline-item ${u.template==="call_us"?"is-call":""} bg-[var(--card)] border rounded-2xl p-4 space-y-2 shadow-sm fade-in" style="${u.template==="call_us"?"border-color:rgba(220,38,38,0.4)":"border-color:var(--border)"}">
+              <div class="flex flex-wrap items-center justify-between gap-2">${statusPill(u.template)}<span class="text-xs text-[var(--muted-foreground)]">${esc(fmtTime(u.at))} · ${esc(fmtFull(u.at))}</span></div>
+              ${u.template==="call_us"?`<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1"><div><div class="font-bold text-sm" style="color:#991B1B">${esc(tr("callCardTitle"))}</div><div class="text-xs text-[var(--muted-foreground)]">${esc(tr("callCardBody"))}</div></div><a href="tel:${esc(p.phone)}" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-[#FFFFFF] text-xs font-semibold no-underline shrink-0" style="background:#DC2626">${esc(p.phone)}</a></div>`:`<p class="text-sm leading-relaxed">${esc(u.message)}</p>${u.nextSteps?`<div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs"><span class="font-bold uppercase tracking-wide mr-1" style="color:#0D9488">${esc(tr("nextSteps"))}:</span>${esc(u.nextSteps)}</div>`:""}`}
+              <div class="pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">${esc(tr("postedBy"))}: <strong class="text-[var(--foreground)]">${esc(u.author)}</strong></div>
+            </article>`).join("")}
+          </div>`;
+        } else if (state.tab === "questions") {
+          body = `${!isStaff?`<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm"><div><h2 class="text-base font-extrabold">${esc(tr("qTitle"))}</h2><p class="text-xs text-[var(--muted-foreground)]">${esc(tr("qSub"))}</p></div>${state.qErr?`<div class="p-2.5 rounded-xl text-xs" style="background:#FEF2F2;color:#991B1B">${esc(state.qErr)}</div>`:""}<form id="q-form" class="space-y-2.5"><textarea id="q-input" rows="2" maxlength="300" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" placeholder="${esc(tr("qPh"))}">${esc(state.qDraft)}</textarea><button type="submit" class="px-4 py-2 rounded-xl ht-grad-teal text-[#FFFFFF] text-sm font-semibold cursor-pointer">${esc(tr("qBtn"))}</button></form></section>`:`<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm"><h2 class="text-base font-extrabold">${esc(tr("qTitle"))}</h2><p class="text-xs text-[var(--muted-foreground)]">${esc(tr("qSub"))}</p></section>`}
+          <div class="space-y-3">${!questions.length?`<div class="p-6 rounded-2xl border border-dashed border-[var(--border)] text-center text-sm text-[var(--muted-foreground)]">${esc(tr("qNoItems"))}</div>`:questions.map(q=>`<article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2 shadow-sm"><p class="text-sm font-bold">${esc(q.text)}</p><div class="text-xs text-[var(--muted-foreground)]">${esc(tr("askedBy"))}: ${esc(q.author)} · ${esc(fmtTime(q.at))}</div>${q.reply?`<div class="p-3 rounded-xl text-sm space-y-1" style="background:#E6F7F6;color:#0F5F59;border:1px solid rgba(13,148,136,0.2)"><div class="text-xs font-bold uppercase">${esc(tr("qReplyLabel"))}</div><div>${esc(q.reply)}</div><div class="text-xs opacity-80">${esc(tr("repliedBy"))}: ${esc(q.replyBy)} · ${esc(fmtTime(q.replyAt))}</div></div>`:isStaff?`<form data-reply-form="${q.id}" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[var(--border)]"><input type="text" data-reply-input="${q.id}" value="${esc(state.replyDrafts[q.id]||"")}" placeholder="${esc(tr("qReplyPh"))}" class="flex-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><button type="submit" class="px-4 py-2 rounded-xl ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("qReplyBtn"))}</button></form>`:`<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#FFFBEB;color:#92400E">${esc(tr("qWaiting"))}</span>`}</article>`).join("")}</div>`;
+        } else if (state.tab === "approvals") {
+          const approved = p.members.filter(m=>m.status==="approved"), pending = p.members.filter(m=>m.status==="pending");
+          const row = (m, isPend) => `<div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl grid place-items-center text-xs font-extrabold" style="background:${isPend?"#FFFBEB":"#E9F0F7"};color:${isPend?"#92400E":"#0B2545"}">${esc(initials(m.name))}</span><div><div class="text-sm font-bold">${esc(m.name)}</div><div class="text-xs text-[var(--muted-foreground)]">${esc(m.rel)}</div></div></div>
+            <div class="flex items-center gap-2">
+              ${isPend ? (isGuardian?`<button type="button" data-approve="${m.uid}" data-name="${esc(m.name)}" class="px-3 py-1 rounded-lg ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("approve"))}</button>`:`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#FFFBEB;color:#92400E">${esc(tr("pendingTag"))}</span>`) : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#ECFDF5;color:#065F46">${esc(m.isGuardian?tr("guardianTag"):tr("approvedTag"))}</span>${isGuardian&&!m.isGuardian?`<button type="button" data-remove="${m.uid}" data-name="${esc(m.name)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer" style="background:#FEF2F2;color:#991B1B;border:1px solid rgba(220,38,38,0.28)">${esc(tr("remove"))}</button>`:""}`}
+            </div></div>`;
+          body = `<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+            <div><h2 class="text-base font-extrabold">${esc(tr("aTitle"))}</h2><p class="text-xs text-[var(--muted-foreground)]">${esc(tr("aSub"))}</p></div>
+            ${!isGuardian?`<div class="p-3 rounded-xl text-xs" style="background:#E6F7F6;color:#0F5F59">${esc(tr("aReadOnly"))}</div>`:""}
+            <div class="space-y-2"><h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">${esc(tr("approvedHeading"))} (${approved.length})</h3>${approved.map(m=>row(m,false)).join("")}</div>
+            <div class="space-y-2 pt-2"><h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">${esc(tr("pendingHeading"))} (${pending.length})</h3>${!pending.length?`<p class="text-xs text-[var(--muted-foreground)]">${esc(tr("noPending"))}</p>`:pending.map(m=>row(m,true)).join("")}</div>
+            ${isGuardian?`<form id="req-form" class="pt-3 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="req-name" type="text" placeholder="${esc(tr("addReqName"))}" value="${esc(state.reqName)}" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><input id="req-rel" type="text" placeholder="${esc(tr("addReqRel"))}" value="${esc(state.reqRel)}" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><button type="submit" class="px-3 py-2 rounded-xl ht-grad-navy text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("addReqBtn"))}</button></form>`:""}
+          </section>`;
+        } else {
+          const sorted = tasks.sort((a,b)=>{const ao=!a.done&&a.dueAt<Date.now(), bo=!b.done&&b.dueAt<Date.now(); if(a.done!==b.done) return a.done?1:-1; if(ao!==bo) return ao?-1:1; return a.done?b.doneAt-a.doneAt:a.dueAt-b.dueAt;});
+          const shown = sorted.filter(tk=>state.taskFilter==="pending"?!tk.done:state.taskFilter==="overdue"?!tk.done&&tk.dueAt<Date.now():state.taskFilter==="done"?tk.done:true);
+          body = `<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2 shadow-sm"><h2 class="text-base font-extrabold">${esc(tr("dTitle"))}</h2><p class="text-xs text-[var(--muted-foreground)]">${esc(tr("dSub"))}</p><div class="p-2.5 rounded-xl text-xs" style="background:#FFFBEB;color:#92400E;border:1px solid rgba(217,119,6,0.28)">${esc(tr("dSafety"))}</div></section>
+          ${isStaff?`<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm"><h3 class="text-sm font-bold">${esc(tr("dAddTitle"))}</h3>${state.taskErr?`<div class="p-2.5 rounded-xl text-xs" style="background:#FEF2F2;color:#991B1B">${esc(state.taskErr)}</div>`:""}<form id="task-form" class="space-y-2.5"><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><select id="t-cat" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><option value="medicine" ${state.taskCat==="medicine"?"selected":""}>${esc(tr("catMed"))}</option><option value="test" ${state.taskCat==="test"?"selected":""}>${esc(tr("catTest"))}</option><option value="followup" ${state.taskCat==="followup"?"selected":""}>${esc(tr("catFollow"))}</option></select><input id="t-title" type="text" placeholder="${esc(tr("dNamePh"))}" value="${esc(state.taskTitle)}" class="sm:col-span-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="t-notes" type="text" placeholder="${esc(tr("dNotesPh"))}" value="${esc(state.taskNotes)}" class="sm:col-span-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"><input id="t-due" type="datetime-local" value="${esc(state.taskDue)}" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm"></div><button type="submit" class="px-4 py-2 rounded-xl ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("dAddBtn"))}</button></form></section>`:""}
+          <div class="flex flex-wrap gap-1.5">${[["all",`${tr("fAll")} (${sorted.length})`],["pending",`${tr("fPending")} (${sorted.filter(x=>!x.done).length})`],["overdue",`${tr("fOverdue")} (${overdueCount})`],["done",`${tr("fDone")} (${sorted.filter(x=>x.done).length})`]].map(([k,l])=>`<button type="button" data-tf="${k}" class="px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${state.taskFilter===k?"text-[#FFFFFF]":"bg-[var(--card)] border-[var(--border)]"}" style="${state.taskFilter===k?`background:${k==="overdue"?"#DC2626":"#0B2545"};border-color:${k==="overdue"?"#DC2626":"#0B2545"}`:""}">${esc(l)}</button>`).join("")}</div>
+          <div class="space-y-3">${!shown.length?`<div class="p-6 rounded-2xl border border-dashed border-[var(--border)] text-center text-sm text-[var(--muted-foreground)]">${esc(tr("noTasks"))}</div>`:shown.map(tk=>{const isOver=!tk.done&&tk.dueAt<Date.now(); const catLbl=tk.cat==="test"?tr("catTest"):tk.cat==="followup"?tr("catFollow"):tr("catMed"); return `<article class="rounded-2xl p-4 space-y-2 border shadow-sm" style="${isOver?"background:color-mix(in srgb,#DC2626 8%,var(--card));border-color:rgba(220,38,38,0.45);box-shadow:inset 4px 0 0 #DC2626":"background:var(--card);border-color:var(--border)"}"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:${tk.cat==="test"?"#E9F0F7":tk.cat==="followup"?"#FFFBEB":"#E6F7F6"};color:${tk.cat==="test"?"#0B2545":tk.cat==="followup"?"#92400E":"#0F5F59"}">${esc(catLbl)}</span>${isOver?`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#FEF2F2;color:#991B1B;border:1px solid rgba(220,38,38,0.3)">${esc(tr("overdue"))}</span>`:""}${tk.done?`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:#ECFDF5;color:#065F46">${esc(tr("done"))}</span>`:""}</div><span class="text-xs font-semibold" style="${isOver?"color:#991B1B":"color:var(--muted-foreground)"}">${esc(tr("due"))}: ${esc(fmtFull(tk.dueAt))}</span></div><h3 class="text-sm font-bold ${tk.done?"line-through text-[var(--muted-foreground)]":""}">${esc(tk.title)}</h3>${tk.notes?`<p class="text-xs text-[var(--muted-foreground)]">${esc(tk.notes)}</p>`:""}<div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-[var(--muted-foreground)]">${esc(tr("addedBy"))}: ${esc(tk.createdBy)}</span>${tk.done?`<span class="px-3 py-1 rounded-full text-xs font-bold" style="background:#ECFDF5;color:#065F46;border:1px solid rgba(5,150,105,0.28)">✓ ${esc(tr("doneBy",tk.doneBy,fmtFull(tk.doneAt)))}</span>`:`<button type="button" data-done="${tk.id}" class="px-3.5 py-1.5 rounded-lg ht-grad-teal text-[#FFFFFF] text-xs font-semibold cursor-pointer">${esc(tr("markDone"))}</button>`}</div></article>`;}).join("")}</div>`;
+        }
+
+        return wrap(`<div class="grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)] gap-5 items-start">
+          <aside class="space-y-3">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">${esc(isStaff?tr("assignedPatients"):tr("yourPatients"))}</div>
+            <div class="flex lg:flex-col gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${vis.map(pt=>`<button type="button" data-patient="${pt.id}" class="min-w-[225px] lg:min-w-0 w-full text-left p-3.5 rounded-2xl border cursor-pointer bg-[var(--card)] shadow-sm transition-all" style="${pt.id===p.id?"border-color:#0D9488;box-shadow:0 0 0 2px rgba(13,148,136,0.16)":"border-color:var(--border)"}">
+                <div class="flex items-center gap-2.5"><span class="w-9 h-9 rounded-xl grid place-items-center text-xs font-extrabold shrink-0 ${pt.id===p.id?"ht-grad-brand text-[#FFFFFF]":""}" style="${pt.id!==p.id?"background:#E9F0F7;color:#0B2545":""}">${esc(initials(pt.name))}</span><div class="min-w-0 flex-1"><div class="text-sm font-bold truncate">${esc(state.lang==="hi"?pt.nameHi:pt.name)}</div><div class="text-xs text-[var(--muted-foreground)] truncate">${esc(state.lang==="hi"?pt.wardHi:pt.ward)} · ${esc(tr("room"))} ${esc(pt.room)}</div></div></div>
+                <div class="flex items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-[var(--border)]">${statusPill(pt.status)}<span class="text-xs text-[var(--muted-foreground)]">${esc(fmtTime(pt.lastUpdateAt))}</span></div>
+              </button>`).join("")}
+            </div>
+            <div class="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] space-y-2 shadow-sm">
+              <p>${esc(tr("privacyNote"))}</p>
+              <button id="reset-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-semibold cursor-pointer">${esc(tr("resetDemo"))}</button>
+            </div>
+          </aside>
+
+          <div class="space-y-4 min-w-0">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm">
+              <div class="ht-grad-navy text-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                  <span class="w-12 h-12 rounded-2xl grid place-items-center text-base font-extrabold shrink-0" style="background:rgba(94,234,212,0.16);border:1px solid rgba(94,234,212,0.36);color:#5EEAD4">${esc(initials(p.name))}</span>
+                  <div>
+                    <h1 class="text-xl font-extrabold">${esc(state.lang==="hi"?p.nameHi:p.name)}</h1>
+                    <p class="text-xs mt-0.5" style="color:#C8DCE9">${esc(p.hospital)} · ${esc(state.lang==="hi"?p.wardHi:p.ward)} · ${esc(tr("room"))} ${esc(p.room)}</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${statusPill(p.status)}
+                  <a href="tel:${esc(p.phone)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold no-underline text-[#FFFFFF]" style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28)">${esc(tr("callHospital"))}</a>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3.5">
+                ${kpis.map(([lbl,val,col])=>`<div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]"><div class="text-lg font-extrabold leading-none" style="color:${col}">${val}</div><div class="text-xs text-[var(--muted-foreground)] font-semibold mt-1">${esc(lbl)}</div></div>`).join("")}
+              </div>
+              <nav class="flex gap-1 px-3 border-t border-[var(--border)] overflow-x-auto no-scrollbar">
+                ${[["timeline",tr("tabTimeline"),0,false],["questions",tr("tabQuestions"),unanswered,false],["approvals",tr("tabApprovals"),pendingMem,false],["discharge",tr("tabDischarge"),overdueCount,true]].map(([id,l,c,a])=>`
+                  <button type="button" data-tab="${id}" class="whitespace-nowrap px-3.5 py-2.5 text-sm font-semibold border-b-2 cursor-pointer flex items-center gap-1.5" style="${state.tab===id?"border-color:#0D9488;color:#0D9488":"border-color:transparent;color:var(--muted-foreground)"}">${esc(l)}${c?`<span class="px-1.5 py-0.5 rounded-full text-xs font-bold" style="${a?"background:#FEF2F2;color:#991B1B":"background:#E9F0F7;color:#0B2545"}">${c}</span>`:""}</button>`).join("")}
+              </nav>
+            </div>
+            ${body}
+          </div>
+        </div>`);
+      }
+
+      function render() {
+        document.documentElement.lang = state.lang;
+        document.getElementById("mode-banner").textContent = tr("banner");
+        document.getElementById("header-brand").textContent = tr("brand");
+        document.getElementById("header-tag").textContent = tr("tag");
+        document.getElementById("lang-btn").textContent = tr("langToggle");
+        document.getElementById("footer-safety").textContent = tr("safetyFooter");
+        const so = document.getElementById("signout-btn"), hs = document.getElementById("hdr-signin-btn"), hst = document.getElementById("hdr-start-btn");
+        so.textContent = tr("signOut"); so.classList.toggle("hidden", !state.user);
+        hs.textContent = tr("signInBtn"); hst.textContent = tr("getStarted");
+        hs.classList.toggle("hidden", Boolean(state.user)); hst.classList.toggle("hidden", Boolean(state.user));
+        document.getElementById("root").innerHTML = state.user ? renderApp() : renderLanding();
+        bind();
+      }
+
+      function bind() {
+        document.getElementById("hero-start")?.addEventListener("click", scrollToSignIn);
+        document.getElementById("hero-signin")?.addEventListener("click", scrollToSignIn);
+        document.getElementById("pending-back-btn")?.addEventListener("click", () => { stopVoice(); state.user = null; render(); });
+        document.querySelectorAll("[data-quick-user]").forEach(b => b.onclick = () => switchUser(b.dataset.quickUser));
+        document.querySelectorAll("[data-patient]").forEach(b => b.onclick = () => { state.patientId = b.dataset.patient; render(); });
+        document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { stopVoice(); state.tab = b.dataset.tab; render(); });
+        document.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { const n=document.getElementById("note-input"); if(n) state.note=n.value; const x=document.getElementById("next-input"); if(x) state.nextSteps=x.value; stopVoice(); state.tpl=b.dataset.tpl; state.compErr=null; render(); });
+        document.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { state.taskFilter = b.dataset.tf; render(); });
+        document.getElementById("login-form")?.addEventListener("submit", (e) => { e.preventDefault(); const em=document.getElementById("li-email").value.trim().toLowerCase(), pw=document.getElementById("li-pw").value; const u=USERS.find(x=>x.email===em&&pw==="demo1234"); if(!u){state.loginErr=tr("invalidLogin");render();return;} state.loginErr=null; switchUser(u.uid); });
+        document.getElementById("reset-btn")?.addEventListener("click", () => { if(!confirm(tr("resetConfirm")))return; data=freshData(); saveData(); toast(tr("resetDone")); render(); });
+        document.getElementById("voice-btn")?.addEventListener("click", toggleVoice);
+        document.getElementById("clear-review-btn")?.addEventListener("click", () => { state.voiceReview=false; render(); });
+        document.getElementById("switch-callus-btn")?.addEventListener("click", () => { state.tpl="call_us"; state.note=""; state.nextSteps=""; state.compErr=null; render(); });
+        document.getElementById("note-input")?.addEventListener("input", (e)=>state.note=e.target.value);
+        document.getElementById("next-input")?.addEventListener("input", (e)=>state.nextSteps=e.target.value);
+        document.getElementById("comp-form")?.addEventListener("submit", (e) => { e.preventDefault(); stopVoice(); const p=data.patients.find(x=>x.id===state.patientId); if(state.tpl!=="call_us"){ if(!state.note.trim()){state.compErr={title:tr("needNote"),body:""};render();return;} const bad=checkSafety(state.note+" "+state.nextSteps); if(bad==="serious"){state.compErr={serious:true,title:tr("blockSeriousTitle"),body:tr("blockSeriousBody")};render();return;} if(bad==="advice"){state.compErr={title:tr("blockAdviceTitle"),body:tr("blockAdviceBody")};render();return;} } const en={id:"u_"+Date.now(),template:state.tpl,message:state.tpl==="call_us"?CALL_US_MSG:state.note.trim(),nextSteps:state.tpl==="call_us"?"":state.nextSteps.trim(),author:state.user.name,at:Date.now()}; data.updates[p.id]=[en,...(data.updates[p.id]||[])]; p.status=state.tpl; p.lastUpdateAt=en.at; saveData(); state.note=""; state.nextSteps=""; state.tpl="stable"; state.compErr=null; state.voiceReview=false; toast(tr("postedToast")); render(); });
+        document.getElementById("q-input")?.addEventListener("input", (e)=>state.qDraft=e.target.value);
+        document.getElementById("q-form")?.addEventListener("submit", (e) => { e.preventDefault(); const t=state.qDraft.trim(); if(!t){state.qErr=tr("qEmpty");render();return;} if(checkSafety(t)){state.qErr=tr("qBlocked");render();return;} data.questions[state.patientId]=[{id:"q_"+Date.now(),text:t,author:state.user.name,at:Date.now(),reply:null,replyBy:null,replyAt:null},...(data.questions[state.patientId]||[])]; saveData(); state.qDraft=""; state.qErr=null; toast(tr("qSent")); render(); });
+        document.querySelectorAll("[data-reply-input]").forEach(i=>i.oninput=()=>state.replyDrafts[i.dataset.replyInput]=i.value);
+        document.querySelectorAll("[data-reply-form]").forEach(f=>f.onsubmit=(e)=>{e.preventDefault(); const qid=f.dataset.replyForm, t=(state.replyDrafts[qid]||"").trim(); if(!t)return; if(checkSafety(t)){toast(tr("blockAdviceTitle"));return;} const q=(data.questions[state.patientId]||[]).find(x=>x.id===qid); if(q){q.reply=t; q.replyBy=state.user.name; q.replyAt=Date.now(); delete state.replyDrafts[qid]; saveData(); toast(tr("qReplied")); render();}});
+        document.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>{const p=data.patients.find(x=>x.id===state.patientId), uid=b.dataset.approve; p.pendingIds=p.pendingIds.filter(x=>x!==uid); if(!p.approvedIds.includes(uid))p.approvedIds.push(uid); const m=p.members.find(x=>x.uid===uid); if(m)m.status="approved"; saveData(); toast(tr("approvedToast",b.dataset.name)); render();});
+        document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{if(!confirm(tr("confirmRemove",b.dataset.name)))return; const p=data.patients.find(x=>x.id===state.patientId), uid=b.dataset.remove; p.approvedIds=p.approvedIds.filter(x=>x!==uid); if(!p.pendingIds.includes(uid))p.pendingIds.push(uid); const m=p.members.find(x=>x.uid===uid); if(m)m.status="pending"; saveData(); toast(tr("removedToast",b.dataset.name)); render();});
+        document.getElementById("req-name")?.addEventListener("input",(e)=>state.reqName=e.target.value);
+        document.getElementById("req-rel")?.addEventListener("input",(e)=>state.reqRel=e.target.value);
+        document.getElementById("req-form")?.addEventListener("submit",(e)=>{e.preventDefault(); if(!state.reqName.trim())return; const p=data.patients.find(x=>x.id===state.patientId), uid="fam_"+Date.now(); p.pendingIds.push(uid); p.members.push({uid,name:state.reqName.trim(),rel:state.reqRel.trim()||"Family",status:"pending",isGuardian:false}); state.reqName=""; state.reqRel=""; saveData(); render();});
+        document.getElementById("t-cat")?.addEventListener("change",(e)=>state.taskCat=e.target.value);
+        document.getElementById("t-title")?.addEventListener("input",(e)=>state.taskTitle=e.target.value);
+        document.getElementById("t-notes")?.addEventListener("input",(e)=>state.taskNotes=e.target.value);
+        document.getElementById("t-due")?.addEventListener("input",(e)=>state.taskDue=e.target.value);
+        document.getElementById("task-form")?.addEventListener("submit",(e)=>{e.preventDefault(); if(!state.taskTitle.trim()){state.taskErr=tr("dNeedName");render();return;} if(checkSafety(state.taskTitle+" "+state.taskNotes)){state.taskErr=tr("blockAdviceBody");render();return;} const dueMs=new Date(state.taskDue).getTime()||Date.now()+86400000; data.tasks[state.patientId]=[{id:"t_"+Date.now(),cat:state.taskCat,title:state.taskTitle.trim(),notes:state.taskNotes.trim(),dueAt:dueMs,createdBy:state.user.name,done:false,doneBy:null,doneAt:null},...(data.tasks[state.patientId]||[])]; saveData(); state.taskTitle=""; state.taskNotes=""; state.taskDue=defaultDue(); state.taskErr=null; toast(tr("dAdded")); render();});
+        document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>{const tk=(data.tasks[state.patientId]||[]).find(x=>x.id===b.dataset.done); if(!tk)return; if(tk.done){toast(tr("alreadyDone"));render();return;} tk.done=true; tk.doneBy=state.user.name; tk.doneAt=Date.now(); saveData(); toast(tr("taskDoneToast")); render();});
+      }
+
+      document.getElementById("hdr-signin-btn").onclick = scrollToSignIn;
+      document.getElementById("hdr-start-btn").onclick = scrollToSignIn;
+      document.getElementById("lang-btn").onclick = () => { stopVoice(); state.lang = state.lang === "en" ? "hi" : "en"; render(); };
+      document.getElementById("signout-btn").onclick = () => { stopVoice(); state.user = null; state.patientId = null; render(); window.scrollTo({top:0,behavior:"smooth"}); };
+      document.getElementById("brand-btn").onclick = () => { if (state.user) { state.tab = "timeline"; render(); } else window.scrollTo({top:0,behavior:"smooth"}); };
+      render();
+    })();
+  </script>
+</body>
+</html>
